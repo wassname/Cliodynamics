@@ -17,12 +17,12 @@ Australia's political stress score is roughly one third of the United States lev
 
 | Measure (2025) | Australia | United States |
 |:--|--:|--:|
-| Political Stress Indicator (typical pay) | 32 | 120 |
+| Political Stress Indicator | 32 | 120 |
 | Government debt (% of GDP) | 52% | 122% |
 | Distrust in government (% of voters) | 68% | 78% |
 | Worker pay vs. economy (1980 = 100) | 72 | 58 |
 
-Full year-by-year numbers across all three Australian wage measures (total wage share, typical full-time earnings, and statutory minimum award pay) are in [`output/australia_psi_1945_2025.csv`](output/australia_psi_1945_2025.csv).
+Full year-by-year numbers are in [`output/australia_psi_1945_2025.csv`](output/australia_psi_1945_2025.csv).
 
 ### What was fixed from the 2021 notebook
 

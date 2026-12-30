@@ -354,40 +354,29 @@ def run() -> None:
         im.save(thumb)
         print(f"Wrote {out_path} ({Image.open(out_path).size}) and {thumb}")
 
-    # Figure 1: Australia vs United States political stress (1945-2025)
-    fig, ax = plt.subplots(figsize=(9.2, 4.9), dpi=160)
-    fig.subplots_adjust(left=0.09, right=0.71, top=0.84, bottom=0.13)
+    # Figure 1: Australia vs United States political stress (1945-2025) — two lines only
+    fig, ax = plt.subplots(figsize=(8.8, 4.8), dpi=160)
+    fig.subplots_adjust(left=0.09, right=0.77, top=0.84, bottom=0.13)
 
     ax.grid(axis="y", color=C_GRID, linewidth=0.7, zorder=0)
     ax.set_axisbelow(True)
 
-    # Shaded uncertainty band across alternative Australian wage measures
-    au_lo = np.minimum(res_ls["psi"], res_fwc["psi"])
-    au_hi = np.maximum(res_ls["psi"], res_fwc["psi"])
-    ax.fill_between(yrs, au_lo, au_hi, color=C_BAND, alpha=0.45, zorder=1)
-    ax.plot(yrs, res_fwc["psi"], color=C_AU, lw=0.9, ls=":", alpha=0.65, zorder=2)
-    ax.plot(yrs, res_ls["psi"], color=C_AU, lw=0.9, ls=":", alpha=0.65, zorder=2)
-
-    # Two primary lines: United States and Australia
     ax.plot(us["year"], us["psi"], color=C_US, lw=2.4, zorder=4)
     ax.scatter([2025], [us["psi"][-1]], color=C_US, s=30, zorder=5)
 
     ax.plot(yrs, res_awe["psi"], color=C_AU, lw=2.8, zorder=5)
     ax.scatter([2025], [res_awe["psi"][-1]], color=C_AU, s=34, zorder=6)
 
-    # Direct labels (zero legend)
     ax.text(2026.5, us["psi"][-1], f"United States · {us['psi'][-1]:.0f}", color=C_US, fontsize=10.5, fontweight="bold", va="center")
-    ax.text(2026.5, res_fwc["psi"][-1], f"Australia (minimum pay) · {res_fwc['psi'][-1]:.0f}", color=C_MUTED, fontsize=9.2, va="center")
-    ax.text(2026.5, res_awe["psi"][-1], f"Australia (typical pay) · {res_awe['psi'][-1]:.0f}", color=C_AU, fontsize=10.5, fontweight="bold", va="center")
-    ax.text(2026.5, res_ls["psi"][-1], f"Australia (total wage share) · {res_ls['psi'][-1]:.0f}", color=C_MUTED, fontsize=9.2, va="center")
+    ax.text(2026.5, res_awe["psi"][-1], f"Australia · {res_awe['psi'][-1]:.0f}", color=C_AU, fontsize=10.5, fontweight="bold", va="center")
 
-    ax.set_xlim(1945, 2025.8)
+    ax.set_xlim(1943, 2025.8)
     ax.set_ylim(0, 130)
     ax.set_yticks([0, 30, 60, 90, 120])
     ax.set_ylabel("Political Stress Indicator (higher = more stress)", fontsize=10.2, color="#374151")
     ax.set_xlabel("Year", fontsize=10.2, color="#374151")
     ax.set_title("Australia's political stress stays well below the United States", loc="left", fontsize=13.0, fontweight="bold", pad=18, color="#111827")
-    ax.text(0.0, 1.02, "Shaded band shows how much Australia's score depends on which wage measure is used (1945–2025)", transform=ax.transAxes, fontsize=9.3, color=C_MUTED)
+    ax.text(0.0, 1.02, "United States and Australia measured with the same Turchin equation (1945–2025)", transform=ax.transAxes, fontsize=9.3, color=C_MUTED)
     _save_with_thumb(fig, OUT_PNG_PSI)
 
     # Figure 2: Three drivers behind the gap (3 clean small multiples, 2 lines each, zero legend)
