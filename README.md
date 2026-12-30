@@ -3,39 +3,41 @@ Work and code associated with looking at some research by Turchin et al
 - Turchin's website: https://peterturchin.com/cliodynamics/
 - Journal : http://escholarship.org/uc/irows_cliodynamics
 
-## 2026 Fork Update: Bug Fixes & 1945–2025 Official Data Refresh
+## 2026 Fork Update: Fixed Australian Model (1945–2025)
 
-This fork fixes five verified bugs in the original 2021 Australian notebook (`notebooks/AUS_PSI.ipynb` and `data/cliodynamics_use.csv`) and updates all inputs through **2025** using official public sources via [`scripts/update_australia_psi.py`](scripts/update_australia_psi.py):
+This fork corrects five errors in the original 2021 Australian notebook and extends the data to 2025 using public government statistics.
 
-1. **`RelDebt` was the GDP deflator:** In `data/cliondynamcis.xlsx` (`fwc_annual!J2 = T2`), `RelDebt` linked to `ButlinGDPdef` (a 2010=100 price index) instead of public debt/GDP. Replaced with IMF Historical Public Debt (`d`, 1945–1988) + IMF WEO General Government Gross Debt (`GGXWDG_NGDP`, 1989–2025).
-2. **`Distrust` was inverted:** `cliodynamics_use.csv` copied the AES *"People in government can be trusted"* row instead of *"People in government look after themselves"*. Replaced with [`data/aes_trust_1969_2025.csv`](data/aes_trust_1969_2025.csv) (ANU Australian Election Study 1969–2025, `74.6%` in 2019 → `70%` in 2022 → `68%` in 2025).
-3. **`Age20_29` missed `/ 0.60` scaling:** `PSI2020.R` divides percent `Age20_29` by `60` (discounting children/elderly); the 2021 notebook used raw proportions without `/ 0.60` (40% understatement).
-4. **Elite ODE started in `1924` instead of `1945`:** `PSI2020.R` sets `elite[1945] = 1`; starting in 1924 shrank `elite[1945]` to `0.541` and shifted `e/ε` by ~5×.
-5. **Observed 2011–2025 series instead of unanchored linear fits:** Extended through 2025 with World Bank WDI (urbanization, age 20–29, nominal GDPpc AUD), IMF WEO, ANU AES, ABS AWE + RBA H4 (`NFAE`/`WPI`), FRED Penn World Table (`LABSHPAUA156NRUG`), and ILOSTAT (`LAP_2GDP_NOC_RT_A`).
+Australia's political stress score is roughly one third of the United States level in 2025 when measured with typical worker earnings. The gap comes mostly from lower Australian public debt and stronger worker pay relative to the economy, while voter distrust in government is nearly as high in Australia as in the United States.
 
-![Updated Australia vs US Political Stress Indicator (1945–2025)](output/PSIAustralia_updated.png)
+![Australia's political stress stays well below the United States](output/PSIAustralia_vs_US.png)
 
-### Updated Australia vs. US PSI (exact `PSI2020.R` equations, `e[1945] = 1`)
+![Why Australia's score is lower: less debt and stronger relative pay](output/PSIAustralia_drivers.png)
 
-| Year | US PSI | AU PSI (AWE + RBA) | AU PSI (Labor share) | AU PSI (FWC award + WPI) | AU Debt/GDP | AU Distrust | AU RelWage (AWE) |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1945 | 6.3 | 8.1 | 8.1 | 7.7 | 89.7% | 49.0% | 1.012 |
-| 1960 | 2.0 | 4.0 | 4.0 | 2.7 | 48.3% | 49.0% | 1.020 |
-| 1980 | 2.6 | 3.3 | 3.3 | 2.8 | 21.2% | 70.4% | 1.000 |
-| 2000 | 9.6 | 4.5 | 3.3 | 5.3 | 19.5% | 67.7% | 0.788 |
-| 2010 | 33.4 | 7.3 | 4.2 | 13.0 | 20.3% | 63.2% | 0.739 |
-| 2019 | 74.3 | 28.1 | 13.8 | 65.7 | 46.5% | 74.6% | 0.737 |
-| 2020 | 80.6 | 33.7 | 16.7 | 81.3 | 56.9% | 73.1% | 0.756 |
-| **2025** | **119.5** | **32.4** | **15.1** | **92.1** | **51.9%** | **68.0%** | **0.716** |
+### Snapshot of the main comparison
 
-Run offline from cached inputs or refresh live APIs:
+| Measure (2025) | Australia | United States |
+|:--|--:|--:|
+| Political Stress Indicator (typical pay) | 32 | 120 |
+| Government debt (% of GDP) | 52% | 122% |
+| Distrust in government (% of voters) | 68% | 78% |
+| Worker pay vs. economy (1980 = 100) | 72 | 58 |
+
+Full year-by-year numbers across all three Australian wage measures (total wage share, typical full-time earnings, and statutory minimum award pay) are in [`output/australia_psi_1945_2025.csv`](output/australia_psi_1945_2025.csv).
+
+### What was fixed from the 2021 notebook
+
+1. **Debt used a price index by mistake.** In `data/cliondynamcis.xlsx`, the debt column linked to Butlin's GDP price deflator instead of public debt. It now uses International Monetary Fund historical and current public debt data.
+2. **Distrust was inverted.** The 2021 data copied the survey row for voters who *trust* government instead of those who think politicians *look after themselves*. It now uses the Australian Election Study distrust series through 2025 ([`data/aes_trust_1969_2025.csv`](data/aes_trust_1969_2025.csv)).
+3. **Youth share missed the paper's scaling.** Turchin and Korotayev divide the share of adults aged 20 to 29 by 0.60 to discount children and retirees; the 2021 notebook omitted that factor.
+4. **The elite-crowding count started in 1924 instead of 1945.** The paper starts the accumulation equation at 1.0 in 1945.
+5. **Real 2011–2025 data replaced linear projections.** Official International Monetary Fund, World Bank, Australian Election Study, Reserve Bank of Australia, and Australian Bureau of Statistics series now run through 2025.
+
+To rebuild the tables and charts from cached inputs or re-download official sources:
 
 ```bash
-python3 scripts/update_australia_psi.py          # offline rebuild from data/australia_official_1945_2025.csv
-python3 scripts/update_australia_psi.py --fetch  # re-fetch IMF, World Bank, FRED, ILOSTAT, RBA
+python3 scripts/update_australia_psi.py
+python3 scripts/update_australia_psi.py --fetch
 ```
-
-Outputs: [`data/australia_official_1945_2025.csv`](data/australia_official_1945_2025.csv), [`output/australia_psi_1945_2025.csv`](output/australia_psi_1945_2025.csv), and [`output/PSIAustralia_updated.png`](output/PSIAustralia_updated.png).
 
 ---
 

@@ -32,6 +32,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import openpyxl
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
@@ -39,7 +40,8 @@ OUT_DIR = ROOT / "output"
 RAW_CACHE = DATA_DIR / "australia_official_1945_2025.csv"
 AES_CSV = DATA_DIR / "aes_trust_1969_2025.csv"
 OUT_CSV = OUT_DIR / "australia_psi_1945_2025.csv"
-OUT_PNG = OUT_DIR / "PSIAustralia_updated.png"
+OUT_PNG_PSI = OUT_DIR / "PSIAustralia_vs_US.png"
+OUT_PNG_DRIVERS = OUT_DIR / "PSIAustralia_drivers.png"
 
 W_0 = 1.0
 MU_0 = 0.1
@@ -314,53 +316,130 @@ def run() -> None:
             f"{d[i]:8.1f} | {t[i]:12.1f} | {w_awe[i]:9.3f}"
         )
 
-    # Render updated 2-panel comparison figure
+    # Clean Tufte-style plots: two separate figures, direct labels, zero legends, plain English
+    C_US = "#374151"
+    C_AU = "#0f766e"
+    C_BAND = "#99f6e4"
+    C_MUTED = "#6b7280"
+    C_GRID = "#e5e7eb"
+
     plt.rcParams.update({
         "font.family": "sans-serif",
+        "font.size": 10.5,
         "axes.spines.top": False,
         "axes.spines.right": False,
-        "axes.grid": True,
-        "grid.alpha": 0.25,
+        "axes.edgecolor": "#d1d5db",
+        "axes.linewidth": 0.8,
+        "xtick.color": "#4b5563",
+        "ytick.color": "#4b5563",
     })
-    fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(13.5, 5.4), dpi=160)
 
-    ax0.plot(us["year"][:76], us["psi"][:76], color="#1f2937", lw=2.4, label=f"US (Turchin 2020: {us['psi'][75]:.0f} in 2020)")
-    ax0.plot(us["year"][75:], us["psi"][75:], color="#1f2937", lw=2.0, ls="--", label=f"US (2025 actuals: {us['psi'][-1]:.0f})")
-    ax0.plot(yrs, res_awe["psi"], color="#0d9488", lw=2.6, label=f"Australia — AWE + RBA earnings ({res_awe['psi'][-1]:.1f} in 2025)")
-    ax0.plot(yrs, res_ls["psi"], color="#2563eb", lw=1.8, ls="-.", label=f"Australia — Labor share PWT+ILO ({res_ls['psi'][-1]:.1f} in 2025)")
-    ax0.plot(yrs, res_fwc["psi"], color="#d97706", lw=1.8, ls=":", label=f"Australia — FWC award/min + WPI ({res_fwc['psi'][-1]:.1f} in 2025)")
-    if legacy_yrs:
-        ax0.plot(legacy_yrs, legacy_psi, color="#9ca3af", lw=1.4, ls="--", alpha=0.85, label="Legacy 2021 notebook (buggy inputs, 30 in 2020)")
+    def _assert_no_clip(fig: plt.Figure) -> None:
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        fb = fig.bbox
+        for ax in fig.axes:
+            for t in ax.texts:
+                bb = t.get_window_extent(renderer=renderer)
+                if bb.x0 < fb.x0 - 2 or bb.x1 > fb.x1 + 2 or bb.y0 < fb.y0 - 2 or bb.y1 > fb.y1 + 2:
+                    raise RuntimeError(f"Clipped text: {t.get_text()!r} bbox={bb} fig={fb}")
 
-    ax0.set_title("Political Stress Indicator (PSI): Australia vs. US (1945–2025)", fontsize=11.5, fontweight="bold", loc="left")
-    ax0.set_ylabel("PSI (exact PSI2020.R scale, e[1945] = 1)")
-    ax0.set_xlim(1945, 2026)
-    ax0.set_ylim(0, 130)
-    ax0.legend(frameon=False, fontsize=8.3, loc="upper left")
+    def _save_with_thumb(fig: plt.Figure, out_path: Path) -> None:
+        _assert_no_clip(fig)
+        fig.savefig(out_path, dpi=160)
+        plt.close(fig)
+        im = Image.open(out_path)
+        thumb = out_path.with_suffix(".thumb.png")
+        im.thumbnail((480, 480))
+        im.save(thumb)
+        print(f"Wrote {out_path} ({Image.open(out_path).size}) and {thumb}")
 
-    # Right panel: key drivers (Debt/GDP, Distrust, Relative Wage)
-    ax1.plot(yrs, d, color="#0d9488", lw=2.2, label=f"AU Debt/GDP ({d[-1]:.0f}% in 2025, IMF)")
-    ax1.plot(us["year"], us["debt_pct"], color="#1f2937", lw=1.8, ls="--", label=f"US Debt/GDP ({us['debt_pct'][-1]:.0f}% in 2025)")
-    ax1.plot(yrs, t, color="#dc2626", lw=2.0, label=f"AU Distrust ({t[-1]:.0f}% in 2025, AES)")
-    ax1.plot(us["year"], us["distrust_pct"], color="#dc2626", lw=1.4, ls=":", label=f"US Distrust ({us['distrust_pct'][-1]:.0f}% in 2025, Pew)")
-    ax1.plot(yrs, w_awe * 100.0, color="#2563eb", lw=2.0, label=f"AU RelWage AWE ({w_awe[-1]*100:.0f}, 1980=100)")
-    ax1.plot(us["year"], us["rel_wage"] * 100.0, color="#2563eb", lw=1.4, ls=":", label=f"US RelWage ({us['rel_wage'][-1]*100:.0f}, 1980=100)")
+    # Figure 1: Australia vs United States political stress (1945-2025)
+    fig, ax = plt.subplots(figsize=(9.2, 4.9), dpi=160)
+    fig.subplots_adjust(left=0.09, right=0.71, top=0.84, bottom=0.13)
 
-    ax1.set_title("Underlying Drivers: Debt/GDP, Distrust, and Relative Wage", fontsize=11.5, fontweight="bold", loc="left")
-    ax1.set_ylabel("Percent / Index (1980 = 100 for RelWage)")
-    ax1.set_xlim(1945, 2026)
-    ax1.set_ylim(0, 165)
-    ax1.legend(frameon=False, fontsize=7.9, loc="upper left", ncol=2, columnspacing=1.0)
+    ax.grid(axis="y", color=C_GRID, linewidth=0.7, zorder=0)
+    ax.set_axisbelow(True)
 
-    fig.text(
-        0.01, 0.005,
-        "Sources: IMF Historical Public Debt + WEO; World Bank WDI; ANU Australian Election Study (1969–2025); ABS AWE + RBA H4; FRED PWT + ILOSTAT; Turchin & Korotayev (2020).",
-        fontsize=7.6, color="#6b7280",
-    )
-    plt.tight_layout(rect=(0, 0.03, 1, 1))
-    fig.savefig(OUT_PNG, dpi=160)
-    plt.close(fig)
-    print(f"Wrote {OUT_PNG}")
+    # Shaded uncertainty band across alternative Australian wage measures
+    au_lo = np.minimum(res_ls["psi"], res_fwc["psi"])
+    au_hi = np.maximum(res_ls["psi"], res_fwc["psi"])
+    ax.fill_between(yrs, au_lo, au_hi, color=C_BAND, alpha=0.45, zorder=1)
+    ax.plot(yrs, res_fwc["psi"], color=C_AU, lw=0.9, ls=":", alpha=0.65, zorder=2)
+    ax.plot(yrs, res_ls["psi"], color=C_AU, lw=0.9, ls=":", alpha=0.65, zorder=2)
+
+    # Two primary lines: United States and Australia
+    ax.plot(us["year"], us["psi"], color=C_US, lw=2.4, zorder=4)
+    ax.scatter([2025], [us["psi"][-1]], color=C_US, s=30, zorder=5)
+
+    ax.plot(yrs, res_awe["psi"], color=C_AU, lw=2.8, zorder=5)
+    ax.scatter([2025], [res_awe["psi"][-1]], color=C_AU, s=34, zorder=6)
+
+    # Direct labels (zero legend)
+    ax.text(2026.5, us["psi"][-1], f"United States · {us['psi'][-1]:.0f}", color=C_US, fontsize=10.5, fontweight="bold", va="center")
+    ax.text(2026.5, res_fwc["psi"][-1], f"Australia (minimum pay) · {res_fwc['psi'][-1]:.0f}", color=C_MUTED, fontsize=9.2, va="center")
+    ax.text(2026.5, res_awe["psi"][-1], f"Australia (typical pay) · {res_awe['psi'][-1]:.0f}", color=C_AU, fontsize=10.5, fontweight="bold", va="center")
+    ax.text(2026.5, res_ls["psi"][-1], f"Australia (total wage share) · {res_ls['psi'][-1]:.0f}", color=C_MUTED, fontsize=9.2, va="center")
+
+    ax.set_xlim(1945, 2025.8)
+    ax.set_ylim(0, 130)
+    ax.set_yticks([0, 30, 60, 90, 120])
+    ax.set_ylabel("Political Stress Indicator (higher = more stress)", fontsize=10.2, color="#374151")
+    ax.set_xlabel("Year", fontsize=10.2, color="#374151")
+    ax.set_title("Australia's political stress stays well below the United States", loc="left", fontsize=13.0, fontweight="bold", pad=18, color="#111827")
+    ax.text(0.0, 1.02, "Shaded band shows how much Australia's score depends on which wage measure is used (1945–2025)", transform=ax.transAxes, fontsize=9.3, color=C_MUTED)
+    _save_with_thumb(fig, OUT_PNG_PSI)
+
+    # Figure 2: Three drivers behind the gap (3 clean small multiples, 2 lines each, zero legend)
+    fig2, axes = plt.subplots(1, 3, figsize=(12.6, 4.1), dpi=160)
+    fig2.subplots_adjust(left=0.05, right=0.92, top=0.74, bottom=0.14, wspace=0.45)
+
+    panels = [
+        ("Government debt", "% of GDP", us["debt_pct"], d, 140, [0, 40, 80, 120], "%", 1945, 1945),
+        ("Distrust in government", "% of voters", us["distrust_pct"], t, 100, [0, 25, 50, 75, 100], "%", 1958, 1969),
+        ("Worker pay vs. economy", "Index, 1980 = 100", us["rel_wage"] * 100.0, w_awe * 100.0, 140, [40, 70, 100, 130], "", 1945, 1950),
+    ]
+    for ax_i, (title, unit_sub, us_s, au_s, ymax, yticks, unit, us_obs0, au_obs0) in zip(axes, panels):
+        ax_i.grid(axis="y", color=C_GRID, linewidth=0.7, zorder=0)
+        ax_i.set_axisbelow(True)
+        # Plot pre-survey backfilled spans lightly dotted; observed spans solid
+        if us_obs0 > 1945:
+            m_bf = us["year"] <= us_obs0
+            ax_i.plot(us["year"][m_bf], us_s[m_bf], color=C_US, lw=1.4, ls=":", alpha=0.55, zorder=2)
+        m_us = us["year"] >= us_obs0
+        ax_i.plot(us["year"][m_us], us_s[m_us], color=C_US, lw=2.0, zorder=3)
+
+        if au_obs0 > 1945:
+            m_bf = yrs <= au_obs0
+            ax_i.plot(yrs[m_bf], au_s[m_bf], color=C_AU, lw=1.6, ls=":", alpha=0.55, zorder=2)
+        m_au = yrs >= au_obs0
+        ax_i.plot(yrs[m_au], au_s[m_au], color=C_AU, lw=2.4, zorder=4)
+
+        ax_i.scatter([2025], [us_s[-1]], color=C_US, s=22, zorder=5)
+        ax_i.scatter([2025], [au_s[-1]], color=C_AU, s=26, zorder=5)
+
+        y_us, y_au = float(us_s[-1]), float(au_s[-1])
+        min_gap = (ymax - (yticks[0] if yticks[0] > 0 else 0)) * 0.09
+        if abs(y_us - y_au) < min_gap:
+            mid = (y_us + y_au) / 2.0
+            if y_us >= y_au:
+                y_us, y_au = mid + min_gap / 2.0, mid - min_gap / 2.0
+            else:
+                y_au, y_us = mid + min_gap / 2.0, mid - min_gap / 2.0
+
+        ax_i.text(2027.0, y_us, f"US {us_s[-1]:.0f}{unit}", color=C_US, fontsize=9.5, fontweight="bold", va="center")
+        ax_i.text(2027.0, y_au, f"AU {au_s[-1]:.0f}{unit}", color=C_AU, fontsize=9.5, fontweight="bold", va="center")
+
+        ax_i.set_title(f"{title}\n", loc="left", fontsize=11.0, fontweight="bold", color="#111827", pad=2)
+        ax_i.text(0.0, 1.02, unit_sub, transform=ax_i.transAxes, fontsize=9.0, color=C_MUTED)
+        ax_i.set_xlim(1943, 2026)
+        ax_i.set_ylim(yticks[0] - (5 if yticks[0] > 0 else 0), ymax)
+        ax_i.set_xticks([1950, 1975, 2000, 2025])
+        ax_i.set_yticks(yticks)
+
+    fig2.suptitle("Why Australia's score is lower: less debt and stronger relative pay", x=0.05, y=0.95, ha="left", fontsize=13.0, fontweight="bold", color="#111827")
+    fig2.text(0.05, 0.875, "United States (grey) vs. Australia (teal), 1945–2025. Voter distrust is nearly as high in Australia.", fontsize=9.5, color=C_MUTED)
+    _save_with_thumb(fig2, OUT_PNG_DRIVERS)
 
 
 def main() -> None:
